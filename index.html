@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FieldCam Pro - لوحة متابعة العمليات</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #0f172a; color: #f8fafc; }
+    .card { background-color: #1e293b; border: 1px solid #334155; }
+    .tab-active { background-color: #10b981; color: #ffffff; }
+    .tab-inactive { background-color: #1e293b; color: #cbd5e1; border: 1px solid #334155; }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-6">
+
+  <!-- الهيدر -->
+  <header class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4 mb-5 pb-4 border-b border-slate-700">
+    <div>
+      <h1 class="text-2xl md:text-3xl font-extrabold text-emerald-400">FieldCam Pro Dashboard</h1>
+      <p class="text-slate-400 text-sm">متابعة صيانة البوكسات، الأعطال اليومية، ومواقع الفنيين لحظياً</p>
+    </div>
+    <button onclick="refreshCurrentTab()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-bold transition">
+      🔄 تحديث البيانات
+    </button>
+  </header>
+
+  <!-- شريط التبويبات -->
+  <nav class="max-w-7xl mx-auto flex flex-wrap gap-2 mb-6">
+    <button id="tabBtnMaintenance" onclick="switchTab('maintenance')" class="tab-active px-4 py-2.5 rounded-xl text-sm font-bold transition">
+      📦 صيانة البوكسات
+    </button>
+    <button id="tabBtnFaults" onclick="switchTab('faults')" class="tab-inactive px-4 py-2.5 rounded-xl text-sm font-bold hover:border-emerald-400 transition">
+      🛠️ الأعطال اليومية
+    </button>
+    <button id="tabBtnLocations" onclick="switchTab('locations')" class="tab-inactive px-4 py-2.5 rounded-xl text-sm font-bold hover:border-emerald-400 transition">
+      📍 مواقع الفنيين
+    </button>
+  </nav>
+
+  <main class="max-w-7xl mx-auto">
+
+    <!-- ================= 1. تبويب صيانة البوكسات ================= -->
+    <div id="tabMaintenance">
+      <section id="overallStats" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="card p-4 rounded-xl">
+          <div class="text-slate-400 text-xs">إجمالي البوكسات</div>
+          <div id="statTotal" class="text-2xl font-extrabold mt-1">-</div>
+        </div>
+        <div class="card p-4 rounded-xl">
+          <div class="text-emerald-400 text-xs">تمت الصيانة ✅</div>
+          <div id="statDone" class="text-2xl font-extrabold text-emerald-400 mt-1">-</div>
+        </div>
+        <div class="card p-4 rounded-xl">
+          <div class="text-amber-400 text-xs">جاري الصيانة (قبل فقط)</div>
+          <div id="statProgress" class="text-2xl font-extrabold text-amber-400 mt-1">-</div>
+        </div>
+        <div class="card p-4 rounded-xl">
+          <div class="text-rose-400 text-xs">متبقي</div>
+          <div id="statPending" class="text-2xl font-extrabold text-rose-400 mt-1">-</div>
+        </div>
+      </section>
+
+      <section id="zonesView">
+        <h2 class="text-lg font-bold mb-3 text-slate-200">اختر الزونة لعرض الكباين والبوكسات:</h2>
+        <div id="zonesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="col-span-full text-center py-10 text-slate-400">جاري تحميل بيانات الزونات...</div>
+        </div>
+      </section>
+
+      <section id="zoneDetailView" class="hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-3">
+            <button onclick="backToZones()" class="bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded-lg text-sm font-bold">
+              ← رجوع للزونات
+            </button>
+            <h2 id="currentZoneTitle" class="text-xl font-extrabold text-emerald-400"></h2>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <input id="searchInput" oninput="renderCabinets()" type="text" placeholder="ابحث باسم الكابينة أو البوكس..."
+              class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+            <select id="statusFilter" onchange="renderCabinets()"
+              class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white">
+              <option value="all">الكل</option>
+              <option value="done">تم ✅</option>
+              <option value="progress">جاري الصيانة</option>
+              <option value="pending">متبقي</option>
+            </select>
+          </div>
+        </div>
+        <div id="cabinetsContainer" class="space-y-3"></div>
+      </section>
+    </div>
+
+    <!-- ================= 2. تبويب الأعطال اليومية ================= -->
+    <div id="tabFaults" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-bold text-slate-200">سجل الأعطال الموثقة (<span id="faultsCount">0</span>)</h2>
+        <div class="flex flex-wrap gap-2">
+          <input id="faultSearch" oninput="renderFaults()" type="text" placeholder="ابحث بالرقم الأرضي أو الفني..."
+            class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          <select id="faultZoneFilter" onchange="renderFaults()"
+            class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white">
+            <option value="all">كل الزونات</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="faultsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="col-span-full text-center py-10 text-slate-400">جاري تحميل الأعطال...</div>
+      </div>
+    </div>
+
+    <!-- ================= 3. تبويب مواقع الفنيين ================= -->
+    <div id="tabLocations" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-bold text-slate-200">آخر مواقع الفنيين على الأرض (<span id="techCount">0</span>)</h2>
+        <input id="techSearch" oninput="renderLocations()" type="text" placeholder="ابحث باسم الفني..."
+          class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+      </div>
+
+      <div id="locationsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="col-span-full text-center py-10 text-slate-400">جاري تحميل مواقع الفنيين...</div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- نافذة عرض الصور -->
+  <div id="photoModal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
+    <div class="card max-w-2xl w-full max-h-[90vh] overflow-y-auto rounded-2xl p-5">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <h3 id="modalTitle" class="text-lg font-bold text-emerald-400"></h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-xl font-bold">✕</button>
+      </div>
+      <div id="modalBody" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <script>
+    // ⚠️ ضع رابط Google Apps Script بتاعك هنا
+    const SCRIPT_URL = "ضع_رابط_السكربت_هنا";
+
+    let activeTab = "maintenance";
+    let currentCabinetsData = {};
+    let faultsData = [];
+    let locationsData = [];
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ["maintenance", "faults", "locations"].forEach(t => {
+        const cap = t.charAt(0).toUpperCase() + t.slice(1);
+        document.getElementById("tab" + cap).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tabBtn" + cap);
+        btn.className = (t === tab ? "tab-active" : "tab-inactive hover:border-emerald-400") + " px-4 py-2.5 rounded-xl text-sm font-bold transition";
+      });
+
+      if (tab === "faults" && !faultsData.length) loadFaults();
+      if (tab === "locations" && !locationsData.length) loadLocations();
+    }
+
+    function refreshCurrentTab() {
+      if (activeTab === "maintenance") loadSummary();
+      else if (activeTab === "faults") loadFaults();
+      else if (activeTab === "locations") loadLocations();
+    }
+
+    // ================= صيانة البوكسات =================
+    async function loadSummary() {
+      document.getElementById("zonesGrid").innerHTML =
+        `<div class="col-span-full text-center py-10 text-slate-400">جاري تحميل بيانات الزونات...</div>`;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?mode=summary`);
+        const data = await res.json();
+        renderZones(data);
+      } catch (e) {
+        document.getElementById("zonesGrid").innerHTML =
+          `<div class="col-span-full text-center py-10 text-rose-400">خطأ في الاتصال بالشيت. تأكد من رابط السكربت والنشر.</div>`;
+      }
+    }
+
+    function renderZones(summary) {
+      let total = 0, done = 0, progress = 0, pending = 0;
+      const grid = document.getElementById("zonesGrid");
+      grid.innerHTML = "";
+
+      Object.entries(summary).forEach(([zone, st]) => {
+        total += st.total; done += st.done; progress += st.inProgress; pending += st.pending;
+        const pct = st.total ? Math.round((st.done / st.total) * 100) : 0;
+
+        const card = document.createElement("div");
+        card.className = "card p-4 rounded-xl cursor-pointer hover:border-emerald-400 transition";
+        card.onclick = () => openZone(zone);
+        card.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="font-bold text-lg text-white">${zone}</h3>
+            <span class="text-xs font-bold px-2 py-1 rounded bg-emerald-500/20 text-emerald-300">${pct}%</span>
+          </div>
+          <div class="w-full bg-slate-700 h-2 rounded-full overflow-hidden mb-3">
+            <div class="bg-emerald-500 h-full" style="width:${pct}%"></div>
+          </div>
+          <div class="grid grid-cols-3 text-center text-xs gap-2">
+            <div class="bg-slate-800/80 p-1.5 rounded">
+              <div class="text-emerald-400 font-bold">${st.done}</div>
+              <div class="text-slate-400">تم</div>
+            </div>
+            <div class="bg-slate-800/80 p-1.5 rounded">
+              <div class="text-amber-400 font-bold">${st.inProgress}</div>
+              <div class="text-slate-400">جاري</div>
+            </div>
+            <div class="bg-slate-800/80 p-1.5 rounded">
+              <div class="text-rose-400 font-bold">${st.pending}</div>
+              <div class="text-slate-400">متبقي</div>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+      document.getElementById("statTotal").textContent = total.toLocaleString();
+      document.getElementById("statDone").textContent = done.toLocaleString();
+      document.getElementById("statProgress").textContent = progress.toLocaleString();
+      document.getElementById("statPending").textContent = pending.toLocaleString();
+    }
+
+    async function openZone(zone) {
+      document.getElementById("zonesView").classList.add("hidden");
+      document.getElementById("zoneDetailView").classList.remove("hidden");
+      document.getElementById("currentZoneTitle").textContent = zone;
+      document.getElementById("searchInput").value = "";
+      document.getElementById("statusFilter").value = "all";
+      document.getElementById("cabinetsContainer").innerHTML =
+        `<div class="text-center py-10 text-slate-400">جاري تحميل كباين وبوكسات ${zone}...</div>`;
+
+      try {
+        const res = await fetch(`${SCRIPT_URL}?mode=zone&zone=${encodeURIComponent(zone)}`);
+        currentCabinetsData = await res.json();
+        renderCabinets();
+      } catch (e) {
+        document.getElementById("cabinetsContainer").innerHTML =
+          `<div class="text-center py-10 text-rose-400">تعذر تحميل تفاصيل الزونة.</div>`;
+      }
+    }
+
+    function backToZones() {
+      document.getElementById("zoneDetailView").classList.add("hidden");
+      document.getElementById("zonesView").classList.remove("hidden");
+    }
+
+    function renderCabinets() {
+      const container = document.getElementById("cabinetsContainer");
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filter = document.getElementById("statusFilter").value;
+      container.innerHTML = "";
+
+      const entries = Object.entries(currentCabinetsData);
+      if (!entries.length) {
+        container.innerHTML = `<div class="text-center py-8 text-slate-400">لا توجد بيانات في هذه الزونة.</div>`;
+        return;
+      }
+
+      entries.forEach(([cab, boxes]) => {
+        const filteredBoxes = boxes.filter(b => {
+          const matchText = !query || cab.toLowerCase().includes(query) || b.box.toLowerCase().includes(query);
+          const isDone = b.status.includes("تم");
+          const isProg = b.status.includes("جاري");
+          const matchStatus =
+            filter === "all" ||
+            (filter === "done" && isDone) ||
+            (filter === "progress" && isProg) ||
+            (filter === "pending" && !isDone && !isProg);
+          return matchText && matchStatus;
+        });
+
+        if (!filteredBoxes.length) return;
+
+        const doneCount = boxes.filter(b => b.status.includes("تم")).length;
+        const details = document.createElement("details");
+        details.className = "card rounded-xl overflow-hidden";
+        if (query) details.open = true;
+
+        details.innerHTML = `
+          <summary class="p-4 cursor-pointer flex items-center justify-between hover:bg-slate-800/70 select-none">
+            <span class="font-bold text-white">📦 ${cab}</span>
+            <span class="text-xs text-slate-300 bg-slate-700 px-2.5 py-1 rounded-full">
+              ${doneCount} / ${boxes.length} تم
+            </span>
+          </summary>
+          <div class="p-3 pt-0 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2 border-t border-slate-700/60 mt-1 pt-3">
+            ${filteredBoxes.map(b => {
+              const isDone = b.status.includes("تم");
+              const isProg = b.status.includes("جاري");
+              const colorClass = isDone
+                ? "bg-emerald-500/15 border-emerald-500/50 text-emerald-300"
+                : isProg
+                ? "bg-amber-500/15 border-amber-500/50 text-amber-300"
+                : "bg-slate-800 border-slate-700 text-slate-300";
+              const photoBadge = b.photos.length ? `<span class="text-[11px] block mt-1">📷 ${b.photos.length} صورة</span>` : "";
+              return `
+                <button onclick='openPhotosModal(${JSON.stringify(cab + " — " + b.box + " (" + b.status + ")")}, ${JSON.stringify(b.photos)})'
+                  class="border rounded-lg p-2.5 text-right text-xs hover:brightness-125 transition ${colorClass}">
+                  <div class="font-bold truncate">${b.box}</div>
+                  <div class="text-[11px] opacity-80">${b.status}</div>
+                  ${photoBadge}
+                </button>
+              `;
+            }).join("")}
+          </div>
+        `;
+        container.appendChild(details);
+      });
+    }
+
+    // ================= الأعطال اليومية =================
+    async function loadFaults() {
+      document.getElementById("faultsGrid").innerHTML =
+        `<div class="col-span-full text-center py-10 text-slate-400">جاري تحميل سجل الأعطال...</div>`;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?mode=faults`);
+        faultsData = await res.json();
+
+        const zones = [...new Set(faultsData.map(f => f.zone).filter(Boolean))];
+        const sel = document.getElementById("faultZoneFilter");
+        sel.innerHTML = `<option value="all">كل الزونات</option>` + zones.map(z => `<option value="${z}">${z}</option>`).join("");
+
+        renderFaults();
+      } catch (e) {
+        document.getElementById("faultsGrid").innerHTML =
+          `<div class="col-span-full text-center py-10 text-rose-400">تعذر تحميل الأعطال.</div>`;
+      }
+    }
+
+    function renderFaults() {
+      const q = document.getElementById("faultSearch").value.trim().toLowerCase();
+      const zFilter = document.getElementById("faultZoneFilter").value;
+      const grid = document.getElementById("faultsGrid");
+
+      const list = faultsData.filter(f => {
+        const matchZ = zFilter === "all" || f.zone === zFilter;
+        const matchQ = !q || f.target.toLowerCase().includes(q) || f.tech.toLowerCase().includes(q) || f.code.toLowerCase().includes(q);
+        return matchZ && matchQ;
+      });
+
+      document.getElementById("faultsCount").textContent = list.length;
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400">لا توجد أعطال مسجلة.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(f => {
+        const fileId = extractDriveId(f.photoUrl);
+        const thumbUrl = fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w600` : "";
+        return `
+          <div class="card rounded-xl overflow-hidden flex flex-col">
+            ${thumbUrl ? `<img src="${thumbUrl}" onclick='openPhotosModal(${JSON.stringify("عطل: " + f.target)}, ${JSON.stringify([f])})' class="w-full h-44 object-cover cursor-pointer hover:opacity-90 transition" alt="صورة العطل" />` : ""}
+            <div class="p-4 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <span class="font-bold text-white text-base">📞 ${f.target}</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-sky-500/20 text-sky-300">${f.zone}</span>
+                </div>
+                <div class="text-xs text-slate-300 space-y-1 mt-2">
+                  <div>👷 الفني: <span class="text-white font-semibold">${f.tech}</span></div>
+                  <div>🕒 الوقت: ${f.time}</div>
+                  <div>🔑 كود التوثيق: ${f.code}</div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-slate-700 text-xs">
+                <a href="${f.photoUrl}" target="_blank" class="text-sky-400 hover:underline">🔗 فتح الصورة</a>
+                ${f.gps && f.gps !== "-" ? `<a href="${f.gps}" target="_blank" class="text-emerald-400 hover:underline">📍 الموقع (GPS)</a>` : ""}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ================= مواقع الفنيين =================
+    async function loadLocations() {
+      document.getElementById("locationsGrid").innerHTML =
+        `<div class="col-span-full text-center py-10 text-slate-400">جاري تحميل مواقع الفنيين...</div>`;
+      try {
+        const res = await fetch(`${SCRIPT_URL}?mode=locations`);
+        locationsData = await res.json();
+        renderLocations();
+      } catch (e) {
+        document.getElementById("locationsGrid").innerHTML =
+          `<div class="col-span-full text-center py-10 text-rose-400">تعذر تحميل مواقع الفنيين.</div>`;
+      }
+    }
+
+    function renderLocations() {
+      const q = document.getElementById("techSearch").value.trim().toLowerCase();
+      const grid = document.getElementById("locationsGrid");
+      const list = locationsData.filter(l => !q || l.tech.toLowerCase().includes(q));
+
+      document.getElementById("techCount").textContent = list.length;
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-10 text-slate-400">لا توجد بيانات مواقع فنيين بعد.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(l => `
+        <div class="card p-4 rounded-xl flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="font-bold text-lg text-white">👷 ${l.tech}</h3>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">نشط</span>
+            </div>
+            <div class="text-xs text-slate-300 space-y-1.5 mt-2">
+              <div>📌 آخر نشاط: <span class="text-white">${l.activity || "-"}</span></div>
+              <div>🕒 آخر تحديث: <span class="text-slate-400">${l.lastUpdate || "-"}</span></div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-700">
+            ${l.gps && l.gps !== "-"
+              ? `<a href="${l.gps}" target="_blank" class="block text-center bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-lg text-xs font-bold transition">📍 فتح الموقع على خرائط جوجل</a>`
+              : `<span class="block text-center text-slate-500 text-xs">لا يوجد رابط موقع</span>`
+            }
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // ================= نافذة عرض الصور =================
+    function extractDriveId(url) {
+      const m = String(url).match(/\/d\/([a-zA-Z0-9_-]+)/);
+      return m ? m[1] : null;
+    }
+
+    function openPhotosModal(title, photos) {
+      document.getElementById("modalTitle").textContent = title;
+      const body = document.getElementById("modalBody");
+
+      if (!photos || !photos.length) {
+        body.innerHTML = `<div class="text-center py-8 text-slate-400">لم يتم رفع صور بعد.</div>`;
+      } else {
+        body.innerHTML = photos.map(p => {
+          const fileId = extractDriveId(p.photoUrl);
+          const thumbUrl = fileId ? `https://drive.google.com/thumbnail?id=${fileId}&sz=w1000` : "";
+          return `
+            <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+              <div class="flex flex-wrap justify-between gap-2 text-xs text-slate-300 mb-2">
+                <span class="font-bold text-emerald-400">${p.status || "توثيق"}</span>
+                <span>الفني: ${p.tech}</span>
+                <span>${p.time}</span>
+              </div>
+              ${thumbUrl ? `<img src="${thumbUrl}" alt="صورة التوثيق" class="w-full rounded-lg border border-slate-700 mb-2" />` : ""}
+              <div class="flex flex-wrap gap-3 text-xs mt-2">
+                <a href="${p.photoUrl}" target="_blank" class="text-sky-400 hover:underline">🔗 فتح الصورة الأصلية</a>
+                ${p.gps && p.gps !== "-" ? `<a href="${p.gps}" target="_blank" class="text-emerald-400 hover:underline">📍 فتح الموقع على الخريطة</a>` : ""}
+                <span class="text-slate-400">كود التوثيق: ${p.code}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const modal = document.getElementById("photoModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("photoModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    loadSummary();
+  </script>
+</body>
+</html>
